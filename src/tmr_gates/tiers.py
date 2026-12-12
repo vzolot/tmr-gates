@@ -34,7 +34,7 @@ TIER1_DOMAINS = {
     # Poland
     "pap.pl", "tvn24.pl", "wyborcza.pl", "rp.pl", "polsatnews.pl",
     # Japan
-    "nhk.or.jp", "www3.nhk.or.jp", "asahi.com", "mainichi.jp", "yomiuri.co.jp", "nikkei.com",
+    "nhk.or.jp", "www3.nhk.or.jp", "news.web.nhk", "web.nhk", "asahi.com", "mainichi.jp", "yomiuri.co.jp", "nikkei.com",
     "kyodonews.jp", "jiji.com",
     # Korea
     "yna.co.kr", "yonhapnews.co.kr", "kbs.co.kr", "chosun.com", "joongang.co.kr", "hani.co.kr",
@@ -52,7 +52,15 @@ GOV_SUFFIXES = (
     ".gov", ".gov.uk", ".gouv.fr", ".bund.de", ".gov.it", ".gob.es", ".overheid.nl",
     ".gov.pl", ".go.jp", ".go.kr", ".gov.cn", ".gov.hk", ".gov.tw", ".gov.au", ".gc.ca",
     ".europa.eu", ".admin.ch", ".gv.at", ".gov.sg",
+    # New Zealand government (WorkSafe NZ) and Japanese local governments
+    # (added 2026-12-12).
+    ".govt.nz", ".lg.jp",
 )
+
+# Court websites outside the government suffixes (added 2026-12-12): the module
+# always promised courts tier 1, but these judgments and dockets counted as
+# unknown regional press. Matched with their subdomains (portal.scscourt.org).
+COURT_SITES = ("judiciaryni.uk", "judiciary.uk", "supremecourt.uk", "bailii.org", "scscourt.org")
 
 TIER3_HINTS = (
     "reddit.com", "medium.com", "substack.com", "blogspot.", "wordpress.",
@@ -97,7 +105,8 @@ def tier_of(domain: str | None) -> int:
     if not domain:
         return 3
     d = domain.lower().removeprefix("www.")
-    if d in TIER1_DOMAINS or any(d.endswith(s) or d == s.lstrip(".") for s in GOV_SUFFIXES):
+    if d in TIER1_DOMAINS or any(d.endswith(s) or d == s.lstrip(".") for s in GOV_SUFFIXES) \
+            or any(d == c or d.endswith("." + c) for c in COURT_SITES):
         return 1
     # Match by domain, not by substring.
     #

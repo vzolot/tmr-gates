@@ -499,3 +499,13 @@ def test_gates() -> None:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
+
+def test_courts_and_nz_government_are_tier1():
+    from tmr_gates import tier_of
+    for d in ("judiciaryni.uk", "www.judiciary.uk", "supremecourt.uk", "bailii.org", "scscourt.org",
+              "portal.scscourt.org", "worksafe.govt.nz", "www.city.yahiko.lg.jp", "news.web.nhk"):
+        assert tier_of(d) == 1, d
+    # A lookalike is not a court, and an unknown domain stays tier 2.
+    assert tier_of("notjudiciary.uk") == 2
+    assert tier_of("govt.nz.example.com") == 2

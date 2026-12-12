@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.6 (2026-12-12)
+
+- `tier_of`: court websites outside government suffixes are tier 1 with their subdomains (`COURT_SITES`: judiciaryni.uk, judiciary.uk, supremecourt.uk, bailii.org, scscourt.org), as are `.govt.nz` (WorkSafe NZ), `.lg.jp` (Japanese local governments) and NHK's news.web.nhk. The module always promised regulators and courts tier 1; these domains counted as unknown regional press. `court_document` is unchanged: it still recognises only CourtListener dockets.
+
 ## 0.2.5 (2026-11-15)
 
 - `check_robot_subject`: "Cruise" counts as the robotaxi company only when capitalised and not followed by Lines, ship, liner, terminal or port. A tanker that struck an American Cruise Lines ship had passed as an autonomous vehicle case. Of the published cases with a recorded verification, only that case changes verdict.
