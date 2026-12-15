@@ -81,6 +81,11 @@ TIER3_HINTS = (
     "note.com", "biggo.com", "biggo.jp", "biggo.com.tw",
     "sohu.com", "baijiahao.baidu.com", "mp.weixin.qq.com", "toutiao.com", "dy.163.com",
     "feng.ifeng.com", "chejiahao.autohome.com.cn",
+    # Chinese, Korean and Japanese social networks, video sites and portal
+    # reprints, as x.com, youtube.com and tiktok.com above.
+    "weibo.com", "weibo.cn", "zhihu.com", "bilibili.com", "douyin.com", "xiaohongshu.com",
+    "kuaishou.com", "n.news.naver.com", "blog.naver.com", "v.daum.net", "news.goo.ne.jp",
+    "nordot.app",
 )
 
 # Exact domains that cannot corroborate an incident. Not because they are
