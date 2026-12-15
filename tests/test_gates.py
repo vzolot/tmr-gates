@@ -176,6 +176,21 @@ def main() -> int:
     ok &= check("three-label registrable domains (news.ltn.com.tw, ec.ltn.com.tw) are one outlet",
                 len(independent_domains([_src("news.ltn.com.tw", "Liberty Times story one. "),
                                          _src("ec.ltn.com.tw", "Liberty Times other desk text. ")])) == 1)
+    for x, y in [("joongang.co.kr", "koreajoongangdaily.com"), ("hankyung.com", "kedglobal.com"),
+                 ("thelec.kr", "thelec.net"), ("zaobao.com.sg", "zaobao.com"),
+                 ("china.org.cn", "china.com.cn"), ("jiqizhixin.com", "syncedreview.com"),
+                 ("36kr.com", "kr-asia.com"), ("sankei.com", "japan-forward.com"),
+                 ("digitimes.com.tw", "digitimes.com"), ("beijing.gov.cn", "english.beijing.gov.cn"),
+                 ("www.gov.cn", "english.www.gov.cn")]:
+        ok &= check(f"one newsroom or body: {x} and {y}",
+                    len(independent_domains([_src(x, "First text about the event. "),
+                                             _src(y, "Second, differently written text. ")])) == 1)
+    for x, y in [("thenews.com.pk", "tribune.com.pk"), ("rri.co.id", "koranmanado.co.id"),
+                 ("pib.gov.in", "dgms.gov.in"), ("met.police.uk", "northumbria.police.uk"),
+                 ("nation.co.ke", "standardmedia.co.ke")]:
+        ok &= check(f"separate outlets or bodies: {x} and {y}",
+                    len(independent_domains([_src(x, "First text about the event. "),
+                                             _src(y, "Second, differently written text. ")])) == 2)
     ok &= check("different newsrooms still count separately (Caixin, SCMP)",
                 len(independent_domains([cn, _src("scmp.com", "SCMP's own reporting on it. ")])) == 2)
     ok &= check("sibling subdomains of a portal host stay separate (abcnews.go.com, espn.go.com)",

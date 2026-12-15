@@ -108,15 +108,23 @@ SISTER_EDITIONS = (
     ("cctv.com", "cctv.cn", "cntv.cn", "cgtn.com", "yangshipin.cn"),
     ("chinadaily.com.cn", "chinadailyhk.com", "chinadailyasia.com"),
     ("yicai.com", "yicaiglobal.com"),
+    ("china.com.cn", "china.org.cn"),
+    ("jiqizhixin.com", "syncedreview.com"),
+    ("36kr.com", "kr-asia.com"),
+    ("zaobao.com.sg", "zaobao.com"),
     ("sina.com.cn", "sina.cn", "sina.com"),
     ("ifeng.com", "ifeng.com.cn"),
     ("ft.com", "ftchinese.com"),
     ("voanews.com", "voachinese.com"),
     ("nikkei.com", "nikkei.co.jp"),
+    ("sankei.com", "japan-forward.com"),
+    ("digitimes.com.tw", "digitimes.com"),
     ("cna.com.tw", "focustaiwan.tw"),
     ("ltn.com.tw", "taipeitimes.com"),
     ("yna.co.kr", "yonhapnews.co.kr", "yonhapnewstv.co.kr"),
-    ("joongang.co.kr", "joins.com"),
+    ("joongang.co.kr", "joins.com", "koreajoongangdaily.com"),
+    ("hankyung.com", "kedglobal.com"),
+    ("thelec.kr", "thelec.net"),
     ("nhk.or.jp", "web.nhk", "nhk.jp"),
     ("kyodonews.jp", "kyodonews.net"),
     ("bbc.com", "bbc.co.uk"),
@@ -125,12 +133,12 @@ SISTER_EDITIONS = (
 )
 
 # Second-level suffixes under which the registrable domain has three labels
-# (scmp.com but asahi.co.jp, yna.co.kr, chinadaily.com.cn).
-_SECOND_LEVEL = {
-    "co.uk", "org.uk", "ac.uk", "me.uk", "com.cn", "net.cn", "org.cn", "edu.cn", "com.hk", "org.hk",
-    "com.tw", "org.tw", "co.jp", "or.jp", "ne.jp", "ac.jp", "co.kr", "or.kr", "com.au", "net.au",
-    "org.au", "co.nz", "com.sg", "com.my", "com.ph", "co.in", "com.br", "co.za", "co.il",
-    "com.tr", "com.mx", "com.ua", "com.pl", "com.ar", "co.th", "com.vn",
+# (scmp.com but asahi.co.jp, yna.co.kr, chinadaily.com.cn, tribune.com.pk).
+# Under a two-letter country code any of these second labels counts; the list
+# below adds the few generic ones that are not under a country code.
+_SECOND_LABELS = {
+    "co", "com", "net", "org", "gov", "go", "ac", "edu", "or", "ne", "gob", "govt", "police",
+    "nhs", "mil", "nic", "gouv", "lg", "gv", "ltd", "plc", "sch", "info", "biz", "web", "news",
 }
 
 # Hosts whose subdomains are different publishers (blogs, sites of different
@@ -153,9 +161,25 @@ def _is_official(d: str) -> bool:
 
 def _registrable(d: str) -> str:
     labels = d.split(".")
-    if len(labels) >= 3 and ".".join(labels[-2:]) in _SECOND_LEVEL:
+    if len(labels) >= 3 and len(labels[-1]) == 2 and labels[-2] in _SECOND_LABELS:
         return ".".join(labels[-3:])
     return ".".join(labels[-2:])
+
+
+# Language and mobile prefixes of one host (english.beijing.gov.cn is the
+# English page of beijing.gov.cn). Stripped for official domains, which
+# otherwise keep their full host.
+_EDITION_PREFIXES = ("english.", "en.", "eng.", "m.", "mobile.", "www.")
+
+
+def _strip_edition(d: str) -> str:
+    changed = True
+    while changed:
+        changed = False
+        for p in _EDITION_PREFIXES:
+            if d.startswith(p) and d.count(".") > 1:
+                d, changed = d[len(p):], True
+    return d
 
 
 def outlet_of(domain: str | None) -> str:
@@ -165,7 +189,8 @@ def outlet_of(domain: str | None) -> str:
     domain (asia.nikkei.com and cn.nikkei.com are nikkei.com). Two exceptions
     keep the full host: government and court domains, because two agencies
     under one government suffix are two bodies (hse.gov.uk and gov.uk,
-    mem.gov.cn and www.gov.cn), and shared hosts where each subdomain is a
+    mem.gov.cn and www.gov.cn), only without a language or mobile prefix
+    (english.beijing.gov.cn is beijing.gov.cn), and shared hosts where each subdomain is a
     different publisher (abcnews.go.com and espn.go.com, blogs on substack.com).
     """
     d = _norm(domain)
@@ -175,7 +200,7 @@ def outlet_of(domain: str | None) -> str:
         if any(d == g or d.endswith("." + g) for g in group):
             return group[0]
     if _is_official(d):
-        return d
+        return _strip_edition(d)
     reg = _registrable(d)
     if reg in _SHARED_HOSTS:
         return d
