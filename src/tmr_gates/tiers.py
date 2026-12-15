@@ -72,6 +72,13 @@ TIER3_HINTS = (
     # single_source_wrappers flag.
     "yahoo.com", "msn.com", "aol.com", "news.google.com", "flipboard.com",
     "newsbreak.com", "smartnews.com", "inkl.com", "headtopics.com", "biztoc.com",
+    # Their Asian counterparts (added 2026-12-15): Japanese reprint portals, a
+    # blog platform, an AI aggregator writing in three languages, and the
+    # self-publishing sections of Chinese portals. Until 0.2.7 they were tier 2
+    # while yahoo.com and medium.com were tier 3.
+    "news.yahoo.co.jp", "news.livedoor.com", "news.infoseek.co.jp", "excite.co.jp",
+    "note.com", "biggo.com", "biggo.jp", "biggo.com.tw",
+    "m.sohu.com", "feng.ifeng.com", "chejiahao.autohome.com.cn",
 )
 
 # Exact domains that cannot corroborate an incident. Not because they are
@@ -127,6 +134,9 @@ SISTER_EDITIONS = (
     ("thelec.kr", "thelec.net"),
     ("nhk.or.jp", "web.nhk", "nhk.jp"),
     ("kyodonews.jp", "kyodonews.net"),
+    ("biggo.com", "biggo.jp", "biggo.com.tw"),
+    ("notebookcheck.net", "notebookcheck.biz", "notebookcheck.com"),
+    ("techtimes.com", "techtimes.co.uk"),
     ("bbc.com", "bbc.co.uk"),
     ("theguardian.com", "guardian.co.uk"),
     ("dailymail.co.uk", "dailymail.com"),
@@ -138,8 +148,10 @@ SISTER_EDITIONS = (
 # below adds the few generic ones that are not under a country code.
 _SECOND_LABELS = {
     "co", "com", "net", "org", "gov", "go", "ac", "edu", "or", "ne", "gob", "govt", "police",
-    "nhs", "mil", "nic", "gouv", "lg", "gv", "ltd", "plc", "sch", "info", "biz", "web", "news",
+    "nhs", "mil", "nic", "gouv", "lg", "gv",
 }
+# Names under a country code that look like a suffix but are one outlet.
+_NOT_SUFFIXES = {"net.hr"}
 
 # Hosts whose subdomains are different publishers (blogs, sites of different
 # newsrooms of one company): a subdomain there is its own outlet.
@@ -161,7 +173,8 @@ def _is_official(d: str) -> bool:
 
 def _registrable(d: str) -> str:
     labels = d.split(".")
-    if len(labels) >= 3 and len(labels[-1]) == 2 and labels[-2] in _SECOND_LABELS:
+    if len(labels) >= 3 and len(labels[-1]) == 2 and labels[-2] in _SECOND_LABELS \
+            and ".".join(labels[-2:]) not in _NOT_SUFFIXES:
         return ".".join(labels[-3:])
     return ".".join(labels[-2:])
 
@@ -199,8 +212,9 @@ def outlet_of(domain: str | None) -> str:
     for group in SISTER_EDITIONS:
         if any(d == g or d.endswith("." + g) for g in group):
             return group[0]
+    d = _strip_edition(d)
     if _is_official(d):
-        return _strip_edition(d)
+        return d
     reg = _registrable(d)
     if reg in _SHARED_HOSTS:
         return d

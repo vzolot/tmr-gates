@@ -11,7 +11,7 @@ from __future__ import annotations
 from datetime import date, timedelta
 
 from tmr_gates.config import Config, DEFAULTS
-from tmr_gates.tiers import tier_of
+from tmr_gates.tiers import same_outlet, tier_of
 from tmr_gates.gates import (
     check_is_incident,
     court_document,
@@ -191,6 +191,16 @@ def main() -> int:
         ok &= check(f"separate outlets or bodies: {x} and {y}",
                     len(independent_domains([_src(x, "First text about the event. "),
                                              _src(y, "Second, differently written text. ")])) == 2)
+    yna_en = _src("en.yna.co.kr", "Yonhap English text about the fatal crash. ")
+    yna = _src("yna.co.kr", "Yonhap Korean text, written in other words here. ")
+    ok &= check("collapsed editions keep the better tier, either order",
+                independent_domains([yna_en, yna]) == ["yna.co.kr"]
+                and independent_domains([yna, yna_en]) == ["yna.co.kr"])
+    for x, y in [("en.news.am", "news.am"), ("m.news.de", "news.de"), ("magazine.web.de", "web.de"),
+                 ("danas.net.hr", "net.hr"), ("finance.biggo.com", "finance.biggo.jp"),
+                 ("notebookcheck.net", "notebookcheck.biz"), ("techtimes.com", "techtimes.co.uk")]:
+        ok &= check(f"one outlet: {x} and {y}", same_outlet(x, y))
+    ok &= check("Japanese reprint portal is tier3", tier_of("news.yahoo.co.jp") == 3)
     ok &= check("different newsrooms still count separately (Caixin, SCMP)",
                 len(independent_domains([cn, _src("scmp.com", "SCMP's own reporting on it. ")])) == 2)
     ok &= check("sibling subdomains of a portal host stay separate (abcnews.go.com, espn.go.com)",

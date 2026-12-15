@@ -59,12 +59,15 @@ def independent_domains(sources: list[dict]) -> list[str]:
             continue
         body = re.sub(r"\W+", " ", (s.get("article_text") or "")[:2500]).strip().lower()
         duplicate = False
-        for kept_domain, kept_body in kept:
-            if same_outlet(kept_domain, domain):
+        for i, (kept_domain, kept_body) in enumerate(kept):
+            if same_outlet(kept_domain, domain) or (
+                    body and kept_body and SequenceMatcher(None, body, kept_body).ratio() > 0.82):
                 duplicate = True
-                break
-            if body and kept_body and SequenceMatcher(None, body, kept_body).ratio() > 0.82:
-                duplicate = True
+                # One source, the better tier of the two: en.yna.co.kr (tier 2)
+                # and yna.co.kr (tier 1) are Yonhap, and which came first must
+                # not decide whether a grave case has its tier 1 source.
+                if tier_of(domain) < tier_of(kept_domain):
+                    kept[i] = (domain, kept_body)
                 break
         if not duplicate:
             kept.append((domain, body))
