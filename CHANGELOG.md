@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.7 (2026-12-15)
+
+- `independent_domains`: editions of one newsroom count as one source whatever the text. Subdomains of one domain collapse (asia.nikkei.com and nikkei.com, english.news.cn and news.cn), and so do the sister editions listed in `tiers.SISTER_EDITIONS` (Caixin and Caixin Global, Huanqiu and Global Times, Xinhua, People's Daily, China News Service and ECNS, The Paper and Sixth Tone, CCTV and CGTN, Yonhap, NHK, Kyodo, BBC, The Guardian, Daily Mail). A translation is not caught by text similarity, yet it is one newsroom reporting once. New helpers `outlet_of` and `same_outlet`. The README always said subdomains count once; until now only identical domains did.
+
 ## 0.2.6 (2026-12-12)
 
 - `tier_of`: court websites outside government suffixes are tier 1 with their subdomains (`COURT_SITES`: judiciaryni.uk, judiciary.uk, supremecourt.uk, bailii.org, scscourt.org), as are `.govt.nz` (WorkSafe NZ), `.lg.jp` (Japanese local governments) and NHK's news.web.nhk. The module always promised regulators and courts tier 1; these domains counted as unknown regional press. `court_document` is unchanged: it still recognises only CourtListener dockets.

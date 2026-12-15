@@ -17,7 +17,10 @@ from .gates import (
     required_domains,
     strip_private_names,
 )
-from .tiers import COURT_SITES, GOV_SUFFIXES, TIER1_DOMAINS, TIER3_DOMAINS, TIER3_HINTS, tier_of
+from .tiers import (
+    COURT_SITES, GOV_SUFFIXES, SISTER_EDITIONS, TIER1_DOMAINS, TIER3_DOMAINS, TIER3_HINTS, outlet_of, same_outlet,
+    tier_of,
+)
 
 try:
     from importlib.metadata import version as _version
@@ -26,9 +29,9 @@ try:
 except Exception:  # noqa: BLE001 - running from a checkout without installation
     __version__ = "0.2.1"
 __all__ = [
-    "COURT_NON_BLOCKING", "DEFAULTS", "Config", "Decision", "FOREIGN_NON_BLOCKING", "COURT_SITES", "GOV_SUFFIXES", "TIER1_DOMAINS",
+    "COURT_NON_BLOCKING", "DEFAULTS", "Config", "Decision", "FOREIGN_NON_BLOCKING", "COURT_SITES", "GOV_SUFFIXES", "SISTER_EDITIONS", "TIER1_DOMAINS",
     "TIER3_DOMAINS", "TIER3_HINTS", "check_is_incident", "check_robot_subject", "court_document",
     "default_config", "evaluate", "foreign_press", "independent_domains", "material_disagreements", "min_score",
-    "precheck_sources", "precheck_verification", "required_domains", "strip_private_names",
+    "outlet_of", "precheck_sources", "precheck_verification", "required_domains", "same_outlet", "strip_private_names",
     "tier_of",
 ]

@@ -93,6 +93,57 @@ TIER3_DOMAINS = {
 }
 
 
+# Editions of one newsroom under different domains (added 2026-12-15). The
+# Chinese and English editions of Caixin, Huanqiu and Global Times, Xinhua and
+# its English site are one source, not two: the English text is usually a
+# translation of the Chinese one, so text similarity does not catch it.
+# Subdomains of one domain (asia.nikkei.com and nikkei.com, english.news.cn and
+# news.cn) are collapsed by `same_outlet` without being listed here.
+SISTER_EDITIONS = (
+    ("caixin.com", "caixinglobal.com"),
+    ("huanqiu.com", "globaltimes.cn"),
+    ("xinhuanet.com", "news.cn", "xinhua.net", "xinhua.org"),
+    ("people.com.cn", "people.cn"),
+    ("chinanews.com.cn", "chinanews.com", "ecns.cn"),
+    ("thepaper.cn", "sixthtone.com"),
+    ("cctv.com", "cctv.cn", "cntv.cn", "cgtn.com", "yangshipin.cn"),
+    ("chinadaily.com.cn", "chinadailyhk.com", "chinadailyasia.com"),
+    ("sina.com.cn", "sina.cn", "sina.com"),
+    ("ifeng.com", "ifeng.com.cn"),
+    ("cna.com.tw", "focustaiwan.tw"),
+    ("yna.co.kr", "yonhapnews.co.kr", "yonhapnewstv.co.kr"),
+    ("joongang.co.kr", "joins.com"),
+    ("nhk.or.jp", "web.nhk", "nhk.jp"),
+    ("kyodonews.jp", "kyodonews.net"),
+    ("bbc.com", "bbc.co.uk"),
+    ("theguardian.com", "guardian.co.uk"),
+    ("dailymail.co.uk", "dailymail.com"),
+)
+
+
+def _norm(domain: str | None) -> str:
+    return (domain or "").lower().strip().removeprefix("www.")
+
+
+def outlet_of(domain: str | None) -> str:
+    """The newsroom a domain belongs to: the first domain of its sister-edition
+    group, or the domain itself."""
+    d = _norm(domain)
+    for group in SISTER_EDITIONS:
+        if any(d == g or d.endswith("." + g) for g in group):
+            return group[0]
+    return d
+
+
+def same_outlet(a: str | None, b: str | None) -> bool:
+    """Two domains of one newsroom: equal, sister editions, or one a subdomain
+    of the other (asia.nikkei.com and nikkei.com)."""
+    x, y = outlet_of(a), outlet_of(b)
+    if not x or not y:
+        return False
+    return x == y or x.endswith("." + y) or y.endswith("." + x)
+
+
 def tier_of(domain: str | None) -> int:
     """1: agencies, national media, regulators; 2: regional and trade press;
     3: blogs, social networks, tabloids, syndication portals, never enough alone.

@@ -20,7 +20,7 @@ from datetime import date, timedelta
 from difflib import SequenceMatcher
 
 from .config import Config
-from .tiers import tier_of
+from .tiers import same_outlet, tier_of
 
 
 @dataclass
@@ -41,6 +41,11 @@ def independent_domains(sources: list[dict]) -> list[str]:
     The same text republished by three sites of one holding is one source, not
     three. Caught by similarity of the article body: reprints almost never
     rewrite the text.
+
+    Since 0.2.7 the editions of one newsroom are one source too, whatever the
+    text: Caixin and Caixin Global, Huanqiu and Global Times, nikkei.com and
+    asia.nikkei.com (`tiers.same_outlet`). A translation is not a reprint by
+    similarity, yet it is the same newsroom reporting once.
     """
     kept: list[tuple[str, str]] = []
     for s in sources:
@@ -55,7 +60,7 @@ def independent_domains(sources: list[dict]) -> list[str]:
         body = re.sub(r"\W+", " ", (s.get("article_text") or "")[:2500]).strip().lower()
         duplicate = False
         for kept_domain, kept_body in kept:
-            if kept_domain == domain:
+            if same_outlet(kept_domain, domain):
                 duplicate = True
                 break
             if body and kept_body and SequenceMatcher(None, body, kept_body).ratio() > 0.82:

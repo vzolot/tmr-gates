@@ -148,6 +148,27 @@ def main() -> int:
     ok &= check("same text on two domains counts as one source", len(domains) == 1)
     ok &= check("different texts count separately",
                 len(independent_domains([TIER1, TIER1B])) == 2)
+    def _src(domain, text):
+        return {"url": f"https://{domain}/a", "domain": domain, "article_text": text * 20,
+                "published_at": "2026-07-20"}
+    cn = _src("caixin.com", "Chinese edition text about the robot accident in the factory. ")
+    en = _src("caixinglobal.com", "An English translation written quite differently, different words. ")
+    ok &= check("sister editions count as one source (Caixin, Caixin Global)",
+                len(independent_domains([cn, en])) == 1)
+    ok &= check("sister editions count as one source (Huanqiu, Global Times)",
+                len(independent_domains([_src("huanqiu.com", "Text one about a humanoid robot. "),
+                                         _src("globaltimes.cn", "Unrelated wording entirely here now. ")])) == 1)
+    ok &= check("a subdomain is the same outlet (asia.nikkei.com, nikkei.com)",
+                len(independent_domains([_src("nikkei.com", "Japanese text about an AGV crash. "),
+                                         _src("asia.nikkei.com", "English story with other wording. ")])) == 1)
+    ok &= check("english.news.cn and xinhuanet.com are one outlet",
+                len(independent_domains([_src("xinhuanet.com", "Xinhua Chinese copy of the event. "),
+                                         _src("english.news.cn", "Xinhua English copy, rewritten fully. ")])) == 1)
+    ok &= check("different newsrooms still count separately (Caixin, SCMP)",
+                len(independent_domains([cn, _src("scmp.com", "SCMP's own reporting on it. ")])) == 2)
+    ok &= check("sibling subdomains of a portal host stay separate (abcnews.go.com, espn.go.com)",
+                len(independent_domains([_src("abcnews.go.com", "ABC report on a robotaxi. "),
+                                         _src("espn.go.com", "Some other newsroom wrote this. ")])) == 2)
 
     print("\nSource quality\n")
     tabloid = {"url": "https://dailymail.co.uk/x", "domain": "dailymail.co.uk",
