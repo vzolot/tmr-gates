@@ -201,6 +201,25 @@ def main() -> int:
                  ("notebookcheck.net", "notebookcheck.biz"), ("techtimes.com", "techtimes.co.uk")]:
         ok &= check(f"one outlet: {x} and {y}", same_outlet(x, y))
     ok &= check("Japanese reprint portal is tier3", tier_of("news.yahoo.co.jp") == 3)
+    ok &= check("Sohu and Baijiahao are tier3, a lookalike domain is not",
+                tier_of("www.sohu.com") == 3 and tier_of("baijiahao.baidu.com") == 3
+                and tier_of("am.sohu.com") == 3 and tier_of("denote.com") == 2)
+    import itertools
+    caixin_text = "Caixin reports that the delivery robot struck a cyclist on the bridge. " * 3
+    sets = [
+        [_src("qq.com", "QQ own short note about a crash on a bridge in the city. "),
+         {**_src("finance.sina.com.cn", "x"), "article_text": caixin_text * 20},
+         _src("caixinglobal.com", "English translation in quite different words here. "),
+         {**_src("caixin.com", "x"), "article_text": caixin_text * 20}],
+        [{**_src("163.com", "x"), "article_text": ("The Paper says the robot fell. " * 3) * 20},
+         {**_src("thepaper.cn", "x"), "article_text": ("The Paper says the robot fell. " * 3) * 20},
+         _src("sixthtone.com", "Sixth Tone English report, other wording entirely. ")],
+    ]
+    for srcs in sets:
+        results = {tuple(sorted(independent_domains(list(p)))) for p in itertools.permutations(srcs)}
+        ok &= check(f"count does not depend on order: {sorted(results)}", len(results) == 1)
+    ok &= check("reprint plus both Caixin editions is two sources, not three",
+                sorted(independent_domains(sets[0])) == ["caixin.com", "qq.com"])
     ok &= check("different newsrooms still count separately (Caixin, SCMP)",
                 len(independent_domains([cn, _src("scmp.com", "SCMP's own reporting on it. ")])) == 2)
     ok &= check("sibling subdomains of a portal host stay separate (abcnews.go.com, espn.go.com)",

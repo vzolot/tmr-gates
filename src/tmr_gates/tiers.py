@@ -73,12 +73,14 @@ TIER3_HINTS = (
     "yahoo.com", "msn.com", "aol.com", "news.google.com", "flipboard.com",
     "newsbreak.com", "smartnews.com", "inkl.com", "headtopics.com", "biztoc.com",
     # Their Asian counterparts (added 2026-12-15): Japanese reprint portals, a
-    # blog platform, an AI aggregator writing in three languages, and the
-    # self-publishing sections of Chinese portals. Until 0.2.7 they were tier 2
-    # while yahoo.com and medium.com were tier 3.
+    # blog platform, an AI aggregator writing in three languages, Sohu (its
+    # article pages are mostly self-published accounts) and the self-publishing
+    # platforms of Baidu, WeChat, Toutiao, NetEase, Phoenix and Autohome. Until
+    # 0.2.7 they were tier 2 while yahoo.com and medium.com were tier 3.
     "news.yahoo.co.jp", "news.livedoor.com", "news.infoseek.co.jp", "excite.co.jp",
     "note.com", "biggo.com", "biggo.jp", "biggo.com.tw",
-    "m.sohu.com", "feng.ifeng.com", "chejiahao.autohome.com.cn",
+    "sohu.com", "baijiahao.baidu.com", "mp.weixin.qq.com", "toutiao.com", "dy.163.com",
+    "feng.ifeng.com", "chejiahao.autohome.com.cn",
 )
 
 # Exact domains that cannot corroborate an incident. Not because they are

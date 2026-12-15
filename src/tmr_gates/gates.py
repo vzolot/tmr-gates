@@ -47,7 +47,13 @@ def independent_domains(sources: list[dict]) -> list[str]:
     asia.nikkei.com (`tiers.same_outlet`). A translation is not a reprint by
     similarity, yet it is the same newsroom reporting once.
     """
-    kept: list[tuple[str, str]] = []
+    # Groups, not pairs (0.2.7): a source joins every group it shares an outlet
+    # or a text with, and the groups it links merge. Comparing only with one
+    # kept domain and text made the count depend on order: a portal reprint of
+    # Caixin, then Caixin Global, then Caixin gave three sources one way and
+    # two another, and publication and recheck read the sources in different
+    # orders.
+    groups: list[dict] = []
     for s in sources:
         domain = (s.get("domain") or "").lower().removeprefix("www.")
         if not domain:
@@ -58,20 +64,20 @@ def independent_domains(sources: list[dict]) -> list[str]:
         if tier_of(domain) > 2:
             continue
         body = re.sub(r"\W+", " ", (s.get("article_text") or "")[:2500]).strip().lower()
-        duplicate = False
-        for i, (kept_domain, kept_body) in enumerate(kept):
-            if same_outlet(kept_domain, domain) or (
-                    body and kept_body and SequenceMatcher(None, body, kept_body).ratio() > 0.82):
-                duplicate = True
-                # One source, the better tier of the two: en.yna.co.kr (tier 2)
-                # and yna.co.kr (tier 1) are Yonhap, and which came first must
-                # not decide whether a grave case has its tier 1 source.
-                if tier_of(domain) < tier_of(kept_domain):
-                    kept[i] = (domain, kept_body)
-                break
-        if not duplicate:
-            kept.append((domain, body))
-    return [d for d, _ in kept]
+        linked = [g for g in groups
+                  if any(same_outlet(d, domain) for d in g["domains"])
+                  or (body and any(b and SequenceMatcher(None, body, b).ratio() > 0.82 for b in g["bodies"]))]
+        merged = {"domains": [domain], "bodies": [body] if body else [], "first": len(groups)}
+        for g in linked:
+            merged["domains"] += g["domains"]
+            merged["bodies"] += g["bodies"]
+            merged["first"] = min(merged["first"], g["first"])
+        groups = [g for g in groups if not any(g is x for x in linked)] + [merged]
+    # One source per group, the best tier of its members (en.yna.co.kr is tier 2,
+    # yna.co.kr tier 1: which came first must not decide whether a grave case
+    # has its tier 1 source); ties go to the alphabetically first domain.
+    groups.sort(key=lambda g: g["first"])
+    return [min(g["domains"], key=lambda d: (tier_of(d), d)) for g in groups]
 
 
 # Disagreements that are not really disagreements.
