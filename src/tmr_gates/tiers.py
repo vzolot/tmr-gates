@@ -96,9 +96,8 @@ TIER3_DOMAINS = {
 # Editions of one newsroom under different domains (added 2026-12-15). The
 # Chinese and English editions of Caixin, Huanqiu and Global Times, Xinhua and
 # its English site are one source, not two: the English text is usually a
-# translation of the Chinese one, so text similarity does not catch it.
-# Subdomains of one domain (asia.nikkei.com and nikkei.com, english.news.cn and
-# news.cn) are collapsed by `same_outlet` without being listed here.
+# translation of the Chinese one, so text similarity does not catch it. A domain
+# in a group takes all its subdomains with it (cn.nikkei.com, asia.nikkei.com).
 SISTER_EDITIONS = (
     ("caixin.com", "caixinglobal.com"),
     ("huanqiu.com", "globaltimes.cn"),
@@ -108,9 +107,14 @@ SISTER_EDITIONS = (
     ("thepaper.cn", "sixthtone.com"),
     ("cctv.com", "cctv.cn", "cntv.cn", "cgtn.com", "yangshipin.cn"),
     ("chinadaily.com.cn", "chinadailyhk.com", "chinadailyasia.com"),
+    ("yicai.com", "yicaiglobal.com"),
     ("sina.com.cn", "sina.cn", "sina.com"),
     ("ifeng.com", "ifeng.com.cn"),
+    ("ft.com", "ftchinese.com"),
+    ("voanews.com", "voachinese.com"),
+    ("nikkei.com", "nikkei.co.jp"),
     ("cna.com.tw", "focustaiwan.tw"),
+    ("ltn.com.tw", "taipeitimes.com"),
     ("yna.co.kr", "yonhapnews.co.kr", "yonhapnewstv.co.kr"),
     ("joongang.co.kr", "joins.com"),
     ("nhk.or.jp", "web.nhk", "nhk.jp"),
@@ -120,28 +124,69 @@ SISTER_EDITIONS = (
     ("dailymail.co.uk", "dailymail.com"),
 )
 
+# Second-level suffixes under which the registrable domain has three labels
+# (scmp.com but asahi.co.jp, yna.co.kr, chinadaily.com.cn).
+_SECOND_LEVEL = {
+    "co.uk", "org.uk", "ac.uk", "me.uk", "com.cn", "net.cn", "org.cn", "edu.cn", "com.hk", "org.hk",
+    "com.tw", "org.tw", "co.jp", "or.jp", "ne.jp", "ac.jp", "co.kr", "or.kr", "com.au", "net.au",
+    "org.au", "co.nz", "com.sg", "com.my", "com.ph", "co.in", "com.br", "co.za", "co.il",
+    "com.tr", "com.mx", "com.ua", "com.pl", "com.ar", "co.th", "com.vn",
+}
+
+# Hosts whose subdomains are different publishers (blogs, sites of different
+# newsrooms of one company): a subdomain there is its own outlet.
+_SHARED_HOSTS = {
+    "go.com", "blogspot.com", "wordpress.com", "substack.com", "medium.com", "github.io",
+    "tumblr.com", "wixsite.com", "weebly.com", "yahoo.com", "msn.com", "google.com",
+    "squarespace.com", "beehiiv.com", "ghost.io",
+}
+
 
 def _norm(domain: str | None) -> str:
-    return (domain or "").lower().strip().removeprefix("www.")
+    return (domain or "").lower().strip().rstrip(".").removeprefix("www.")
+
+
+def _is_official(d: str) -> bool:
+    return any(d.endswith(s) or d == s.lstrip(".") for s in GOV_SUFFIXES) \
+        or any(d == c or d.endswith("." + c) for c in COURT_SITES)
+
+
+def _registrable(d: str) -> str:
+    labels = d.split(".")
+    if len(labels) >= 3 and ".".join(labels[-2:]) in _SECOND_LEVEL:
+        return ".".join(labels[-3:])
+    return ".".join(labels[-2:])
 
 
 def outlet_of(domain: str | None) -> str:
-    """The newsroom a domain belongs to: the first domain of its sister-edition
-    group, or the domain itself."""
+    """The newsroom a domain belongs to.
+
+    The first domain of its sister-edition group; otherwise its registrable
+    domain (asia.nikkei.com and cn.nikkei.com are nikkei.com). Two exceptions
+    keep the full host: government and court domains, because two agencies
+    under one government suffix are two bodies (hse.gov.uk and gov.uk,
+    mem.gov.cn and www.gov.cn), and shared hosts where each subdomain is a
+    different publisher (abcnews.go.com and espn.go.com, blogs on substack.com).
+    """
     d = _norm(domain)
+    if not d:
+        return ""
     for group in SISTER_EDITIONS:
         if any(d == g or d.endswith("." + g) for g in group):
             return group[0]
-    return d
+    if _is_official(d):
+        return d
+    reg = _registrable(d)
+    if reg in _SHARED_HOSTS:
+        return d
+    return reg
 
 
 def same_outlet(a: str | None, b: str | None) -> bool:
-    """Two domains of one newsroom: equal, sister editions, or one a subdomain
-    of the other (asia.nikkei.com and nikkei.com)."""
+    """Two domains of one newsroom: equal, sister editions, or subdomains of one
+    registrable domain (`outlet_of`)."""
     x, y = outlet_of(a), outlet_of(b)
-    if not x or not y:
-        return False
-    return x == y or x.endswith("." + y) or y.endswith("." + x)
+    return bool(x) and x == y
 
 
 def tier_of(domain: str | None) -> int:

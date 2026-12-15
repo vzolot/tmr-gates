@@ -164,6 +164,18 @@ def main() -> int:
     ok &= check("english.news.cn and xinhuanet.com are one outlet",
                 len(independent_domains([_src("xinhuanet.com", "Xinhua Chinese copy of the event. "),
                                          _src("english.news.cn", "Xinhua English copy, rewritten fully. ")])) == 1)
+    ok &= check("sibling subdomains are one outlet (cn.nikkei.com, asia.nikkei.com)",
+                len(independent_domains([_src("cn.nikkei.com", "Chinese edition text on the crash. "),
+                                         _src("asia.nikkei.com", "Another rewritten English text. ")])) == 1)
+    ok &= check("FT Chinese is the FT", len(independent_domains([
+        _src("ftchinese.com", "FT Chinese text about the recall. "),
+        _src("ft.com", "FT English story, other words. ")])) == 1)
+    ok &= check("two agencies under one government suffix stay separate (gov.uk, hse.gov.uk)",
+                len(independent_domains([_src("gov.uk", "Government notice on the incident. "),
+                                         _src("hse.gov.uk", "Regulator's own report, different. ")])) == 2)
+    ok &= check("three-label registrable domains (news.ltn.com.tw, ec.ltn.com.tw) are one outlet",
+                len(independent_domains([_src("news.ltn.com.tw", "Liberty Times story one. "),
+                                         _src("ec.ltn.com.tw", "Liberty Times other desk text. ")])) == 1)
     ok &= check("different newsrooms still count separately (Caixin, SCMP)",
                 len(independent_domains([cn, _src("scmp.com", "SCMP's own reporting on it. ")])) == 2)
     ok &= check("sibling subdomains of a portal host stay separate (abcnews.go.com, espn.go.com)",
