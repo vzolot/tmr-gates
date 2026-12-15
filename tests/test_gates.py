@@ -218,6 +218,22 @@ def main() -> int:
     for srcs in sets:
         results = {tuple(sorted(independent_domains(list(p)))) for p in itertools.permutations(srcs)}
         ok &= check(f"count does not depend on order: {sorted(results)}", len(results) == 1)
+    import random
+    voc = ("the a robot delivery vehicle struck pedestrian police said company statement on monday city street "
+           "driver passenger hospital injured minor crash sidewalk camera footage video operator remote fleet "
+           "service suspended investigation local officials incident reported afternoon near intersection "
+           "witness told reporters spokesperson declined comment safety review data recorder speed limit").split()
+    rnd = random.Random(95)
+    words = [rnd.choice(voc) for _ in range(380)]
+    cut = random.Random(1095)
+    k = len(words) // 6
+    st = cut.randint(0, len(words) - k)
+    original = {"url": "https://original.example/a", "domain": "original.example", "article_text": " ".join(words)}
+    reprint = {"url": "https://reprint.example/a", "domain": "reprint.example",
+               "article_text": " ".join(words[:st] + words[st + k:])}
+    ok &= check("a reprint missing a sixth of the words is one source in either order",
+                len(independent_domains([original, reprint])) == 1
+                and len(independent_domains([reprint, original])) == 1)
     ok &= check("reprint plus both Caixin editions is two sources, not three",
                 sorted(independent_domains(sets[0])) == ["caixin.com", "qq.com"])
     ok &= check("different newsrooms still count separately (Caixin, SCMP)",

@@ -35,6 +35,14 @@ class Decision:
         return self
 
 
+def _similar(a: str, b: str) -> bool:
+    """Reprint by text similarity, the same in both directions. SequenceMatcher
+    with autojunk is not symmetric on texts over 200 characters: a reprint
+    missing a sixth of the words scored 0.82 one way and 0.38 the other, so
+    which source came first decided whether it was a second source."""
+    return max(SequenceMatcher(None, a, b).ratio(), SequenceMatcher(None, b, a).ratio()) > 0.82
+
+
 def independent_domains(sources: list[dict]) -> list[str]:
     """Domains left after syndication has been collapsed.
 
@@ -54,7 +62,7 @@ def independent_domains(sources: list[dict]) -> list[str]:
     # two another, and publication and recheck read the sources in different
     # orders.
     groups: list[dict] = []
-    for s in sources:
+    for index, s in enumerate(sources):
         domain = (s.get("domain") or "").lower().removeprefix("www.")
         if not domain:
             continue
@@ -66,8 +74,8 @@ def independent_domains(sources: list[dict]) -> list[str]:
         body = re.sub(r"\W+", " ", (s.get("article_text") or "")[:2500]).strip().lower()
         linked = [g for g in groups
                   if any(same_outlet(d, domain) for d in g["domains"])
-                  or (body and any(b and SequenceMatcher(None, body, b).ratio() > 0.82 for b in g["bodies"]))]
-        merged = {"domains": [domain], "bodies": [body] if body else [], "first": len(groups)}
+                  or (body and any(b and _similar(body, b) for b in g["bodies"]))]
+        merged = {"domains": [domain], "bodies": [body] if body else [], "first": index}
         for g in linked:
             merged["domains"] += g["domains"]
             merged["bodies"] += g["bodies"]
