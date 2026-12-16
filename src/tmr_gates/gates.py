@@ -79,8 +79,8 @@ def _alt(names) -> str:
 
 
 _CN = _alt(_CN_ORIGINS)
-# Left edge: start of a line, whitespace or an opening bracket, so 图片来源 /
-# 数据来源 do not match, nor a source named mid-sentence after a comma.
+# Left edge: start of a line, whitespace, an opening bracket or "|", so
+# 图片来源 / 数据来源 do not match, nor 来源 glued to a comma ("，来源：").
 _EDGE = r"(?:^|(?<=[\s　|｜（(【\[]))"
 # Right edge: the name ends there, so 澎湃新闻·澎湃号, 新华社视频截图, 财新数据通
 # and 第一财经研究院 are not bylines.
