@@ -237,7 +237,7 @@ def main() -> int:
     ok &= check("reprint plus both Caixin editions is two sources, not three",
                 sorted(independent_domains(sets[0])) == ["caixin.com", "qq.com"])
     from tmr_gates.gates import origin_outlets
-    menu = "首页 新闻 财经 科技 汽车 房产 体育 娱乐 图片来源 " * 30
+    menu = "首页 新闻 图片来源 财经 科技 汽车 房产 体育 娱乐 " * 30 + "\n"
     body_zh = "某地一台配送机器人撞倒行人，当地警方已介入调查。" * 8
     portal = _src("163.com", menu + "来源：澎湃新闻 " + body_zh)
     sixth = _src("sixthtone.com", "A delivery robot knocked down a pedestrian, police are investigating. " * 6)
@@ -257,12 +257,19 @@ def main() -> int:
                        ("WASHINGTON, Nov 8 (Reuters) - The agency", "reuters.com"),
                        ("SEOUL, Dec. 16 (Yonhap) -- A robot", "yna.co.kr"),
                        ("SAN FRANCISCO (AP) \u2014 A Waymo", "apnews.com")):
-        ok &= check(f"wire byline {want}: {form[:22]}", origin_outlets("Menu Home News " * 20 + form + " text") == {want})
+        ok &= check(f"wire byline {want}: {form[:22]}", origin_outlets("Menu Home News " * 20 + "\n" + form + " text") == {want})
     for credit in ("图片来源：新华社", "视频来源：新华社", "数据来源：新华社", "消息来源：新华社", "(사진=연합뉴스)",
                    "(그래픽=연합뉴스)", "来源：APPSO", "来源：共同体", "来源：澎湃号·湃客", "The Associated Press (AP) - said",
                    "多家媒体包括澎湃新闻也关注了此事", "记者引述据新华社报道称",
-                   "社会の新着 【アンタルヤ共同】国連気候変動枠組み条約"):
+                   "社会の新着 【アンタルヤ共同】国連気候変動枠組み条約", "资料图 来源：新华社", "图为事故现场。来源：新华社",
+                   "\n来源：新华社视频截图", "\n来源：财新数据通", "，来源：第一财经研究院", "\n来源：澎湃新闻·澎湃号·湃客",
+                   "报道称据央视网消息", "(사진=연합뉴스)\n홍길동 기자 =", "officials said NASA (Reuters) - added"):
         ok &= check(f"credit or mention is not a reprint: {credit}", origin_outlets(body_zh + credit + body_zh) == set())
+    for form in ("（来源：澎湃新闻）", "【来源：澎湃新闻】"):
+        ok &= check(f"reprint form {form}", origin_outlets(menu + form + body_zh) == {"thepaper.cn"})
+    d1 = _src("jiemian.com", "本报记者 " + body_zh + "\n资料图 来源：新华社")
+    d2 = _src("bjnews.com.cn", "新京报讯 机器人伤人后续，公司回应。" * 8 + "\n资料图 来源：新华社")
+    ok &= check("same photo credit line keeps two outlets apart", len(independent_domains([d1, d2])) == 2)
     a = _src("jiemian.com", "本报记者 " + body_zh + "图片来源：新华社")
     b = _src("bjnews.com.cn", "新京报讯 机器人伤人后续，公司回应。" * 8 + "图片来源：新华社")
     ok &= check("two outlets with the same photo credit stay two", len(independent_domains([a, b])) == 2)
@@ -270,10 +277,19 @@ def main() -> int:
                 origin_outlets("来源：澎湃新闻 " + body_zh + " 新华社北京12月16日电 ") == set())
     ok &= check("two portal reprints of the same outlet are one source",
                 len(independent_domains([portal, _src("sina.com.cn", "转载自澎湃新闻 " + "机器人撞人事件后续，公司回应。" * 8)])) == 1)
-    ok &= check("two portal reprints of different outlets are two",
-                len(independent_domains([portal, _src("163.com", "新华社北京12月16日电 " + "工厂机器人致工人受伤，应急管理部门调查。" * 8)])) == 2)
-    ok &= check("a byline past the window is not read",
-                origin_outlets("x" * 3000 + "来源：澎湃新闻") == set())
+    other = _src("163.com", "新华社北京12月16日电 " + "工厂机器人致工人受伤，应急管理部门调查。" * 8)
+    ok &= check("a byline never splits one portal into two sources",
+                len(independent_domains([portal, other])) == 1)
+    lv1 = _src("news3lv.com", "Menu\nLAS VEGAS (AP) \u2014 A robotaxi hit a cyclist downtown. " * 5)
+    lv2 = _src("news3lv.com", "Our own reporting from the scene, with witnesses and police statements. " * 5)
+    ok &= check("one domain with a wire copy and its own story is still one source",
+                len(independent_domains([lv1, lv2])) == 1)
+    sina = [_src("sina.com.cn", "来源：澎湃新闻 " + body_zh),
+            _src("k.sina.com.cn", "新华社北京12月16日电 " + "工厂机器人致工人受伤，应急管理部门调查。" * 8),
+            _src("finance.sina.com.cn", "公司股价下跌，市场关注机器人安全问题。" * 8)]
+    ok &= check("three pages of one portal are one source", len(independent_domains(sina)) == 1)
+    ok &= check("a byline inside the window is read", origin_outlets("x" * 2990 + "\n来源：澎湃新闻") == {"thepaper.cn"})
+    ok &= check("a byline past the window is not read", origin_outlets("x" * 3000 + "\n来源：澎湃新闻") == set())
     ok &= check("different newsrooms still count separately (Caixin, SCMP)",
                 len(independent_domains([cn, _src("scmp.com", "SCMP's own reporting on it. ")])) == 2)
     ok &= check("sibling subdomains of a portal host stay separate (abcnews.go.com, espn.go.com)",
