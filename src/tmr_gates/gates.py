@@ -44,7 +44,7 @@ class Decision:
 #   - "来源：X", "来源 | X", "稿件来源：《X》", "转载自 X", "本文来自 X", but not
 #     "图片来源", "视频来源", "数据来源", "消息来源" (photo, video, data credits);
 #   - Chinese wire datelines "新华社北京12月16日电", "中新网…电", "央视网消息";
-#   - "据 X 报道" and "央视网消息" only at the start of a line;
+#   - "据 X 报道" at the start of a line, "央视网消息" after a line start or whitespace;
 #   - Yonhap's "(서울=연합뉴스) 홍길동 기자 =", not a photo credit "(사진=연합뉴스)";
 #   - an English wire dateline at the start of a line, city in capitals: "BEIJING (Reuters) -",
 #     "WASHINGTON, Nov 8 (Reuters) -", "SACRAMENTO, Calif. (AP) -".
@@ -83,7 +83,7 @@ _CN = _alt(_CN_ORIGINS)
 _EDGE = r"(?:^|(?<=[\s　|｜（(【\[]))"
 # Right edge: the name ends there, so 澎湃新闻·澎湃号, 新华社视频截图, 财新数据通
 # and 第一财经研究院 are not bylines.
-_END = r"(?![号號A-Za-z0-9·•·数據数视視研截图圖])"
+_END = r"(?![号號网網A-Za-z0-9\u00b7\u2022数據视視研截图圖])"
 _ORIGIN_PATTERNS = [
     re.compile(_EDGE + r"(?:(?:稿件|文章|本文|新闻)?(?:来源|來源)|(?:本文)?(?:转载自|轉載自|转自)|本文来自|本文來自)"
                r"\s*[:：|丨｜/]?\s*[《「“]?(" + _CN + r")" + _END, re.M),
@@ -93,12 +93,16 @@ _ORIGIN_PATTERNS = [
     # The place before "=" is a city, not 사진 / 그래픽 / 자료 (photo, graphic, file credits).
     re.compile(r"\((?!사진|자료|그래픽|영상|캡처)[^()=\n]{1,8}=(연합뉴스)\)[ \t]*[가-힣 ]{2,24}?(?:기자|특파원)[ \t]*="),
     # English wire dateline at the start of a line, city in capitals.
-    re.compile(r"^[ \t]*[A-Z][A-Z.'-]+(?: [A-Z][A-Z.'-]+){0,3}"
+    re.compile(r"^[ \t]*(?!(?:VIDEO|FILE|PHOTO|WATCH|READ MORE|EXCLUSIVE|UPDATE|LIVE|BREAKING)\b)"
+               r"[A-Z][A-Z.'-]+(?: [A-Z][A-Z.'-]+){0,3}"
                r"(?:,\s*[A-Z][a-z]{1,8}\.?(?:\s*\d{1,2})?){0,2}\s*\((" + _alt(_WIRE_EN) + r")\)\s*(?:-{1,2}|\u2013|\u2014)",
                re.M),
 ]
 # A 来源 line right after a picture or video is its credit: "资料图 来源：新华社".
-_CREDIT_BEFORE = re.compile(r"(?:图|圖|照片|视频|視頻|截图|画面|資料)[^\n]{0,6}$")
+_CREDIT_BEFORE = re.compile(r"图|圖|照片|视频|視頻|截图|画面|資料|摄|攝")
+_CREDIT_AFTER = re.compile(r"^\s*(?:摄|攝|视频|視頻|图|圖|截图|数据|數據)")
+# Lines of a sidebar or a related-stories list.
+_SIDEBAR_BEFORE = re.compile(r"相关阅读|相關閱讀|推荐阅读|推薦閱讀|上一篇|下一篇|延伸阅读|热门推荐")
 
 
 def origin_outlets(text: str | None) -> set[str]:
@@ -107,7 +111,9 @@ def origin_outlets(text: str | None) -> set[str]:
     window = (text or "")[:ORIGIN_WINDOW]
     found = {outlet_of(ORIGIN_OUTLETS[m.group(1)])
              for pattern in _ORIGIN_PATTERNS for m in pattern.finditer(window)
-             if not _CREDIT_BEFORE.search(window[max(0, m.start() - 12):m.start()])}
+             if not _CREDIT_BEFORE.search(window[max(0, m.start() - 30):m.start()])
+             and not _SIDEBAR_BEFORE.search(window[max(0, m.start() - 30):m.start()])
+             and not _CREDIT_AFTER.search(window[m.end():m.end() + 6])}
     return found if len(found) == 1 else set()
 
 
@@ -154,25 +160,25 @@ def independent_domains(sources: list[dict]) -> list[str]:
         # it would without bylines.
         origin = origin_outlets(s.get("article_text"))
         keys = {outlet_of(domain)} | origin
-        reprint = bool(origin - {outlet_of(domain)})
         linked = [g for g in groups
                   if keys & g["keys"]
                   or (body and any(b and _similar(body, b) for b in g["bodies"]))]
         merged = {"domains": [domain], "bodies": [body] if body else [], "first": index,
-                  "keys": set(keys), "own": set() if reprint else {domain}}
+                  "keys": set(keys)}
         for g in linked:
             merged["domains"] += g["domains"]
             merged["bodies"] += g["bodies"]
             merged["keys"] |= g["keys"]
-            merged["own"] |= g["own"]
             merged["first"] = min(merged["first"], g["first"])
         groups = [g for g in groups if not any(g is x for x in linked)] + [merged]
     # One source per group, the best tier of its members (en.yna.co.kr is tier 2,
     # yna.co.kr tier 1: which came first must not decide whether a grave case
-    # has its tier 1 source); among equal tiers the outlet itself over a portal
-    # reprinting it; then the alphabetically first domain.
+    # has its tier 1 source); ties go to the alphabetically first domain. Kept
+    # as in 0.2.7 on purpose: a group of 0.2.8 is a union of 0.2.7 groups, so its
+    # counted domain is always one 0.2.7 counted too, and the language policy
+    # that looks at counted domains can never become softer.
     groups.sort(key=lambda g: g["first"])
-    return [min(g["domains"], key=lambda d: (tier_of(d), d not in g["own"], d)) for g in groups]
+    return [min(g["domains"], key=lambda d: (tier_of(d), d)) for g in groups]
 
 
 # Disagreements that are not really disagreements.

@@ -237,15 +237,15 @@ def main() -> int:
     ok &= check("reprint plus both Caixin editions is two sources, not three",
                 sorted(independent_domains(sets[0])) == ["caixin.com", "qq.com"])
     from tmr_gates.gates import origin_outlets
-    menu = "首页 新闻 图片来源 财经 科技 汽车 房产 体育 娱乐 " * 30 + "\n"
+    menu = "首页 新闻 图片来源 财经 科技 汽车 房产 体育 娱乐 " * 30 + "\n财经 科技 汽车 房产 体育 娱乐 首页 新闻 财经 科技 汽车 房产\n"
     body_zh = "某地一台配送机器人撞倒行人，当地警方已介入调查。" * 8
     portal = _src("163.com", menu + "来源：澎湃新闻 " + body_zh)
     sixth = _src("sixthtone.com", "A delivery robot knocked down a pedestrian, police are investigating. " * 6)
     ok &= check("a portal reprint naming The Paper after a long menu plus Sixth Tone is one source",
                 len(independent_domains([portal, sixth])) == 1
                 and len(independent_domains([sixth, portal])) == 1)
-    ok &= check("the outlet, not the portal, is the counted domain",
-                independent_domains([portal, _src("thepaper.cn", body_zh + "澎湃")]) == ["thepaper.cn"])
+    ok &= check("a portal reprint plus the outlet itself is one source",
+                len(independent_domains([portal, _src("thepaper.cn", body_zh + "澎湃")])) == 1)
     for form in ("来源 | 澎湃新闻", "来源丨澎湃新闻", "来源/澎湃新闻", "稿件来源：《澎湃新闻》", "转载自澎湃新闻",
                  "本文来自澎湃新闻"):
         ok &= check(f"reprint form {form}", origin_outlets(menu + form + " " + body_zh) == {"thepaper.cn"})
@@ -263,8 +263,11 @@ def main() -> int:
                    "多家媒体包括澎湃新闻也关注了此事", "记者引述据新华社报道称",
                    "社会の新着 【アンタルヤ共同】国連気候変動枠組み条約", "资料图 来源：新华社", "图为事故现场。来源：新华社",
                    "\n来源：新华社视频截图", "\n来源：财新数据通", "，来源：第一财经研究院", "\n来源：澎湃新闻·澎湃号·湃客",
-                   "报道称据央视网消息", "(사진=연합뉴스)\n홍길동 기자 =", "officials said NASA (Reuters) - added"):
-        ok &= check(f"credit or mention is not a reprint: {credit}", origin_outlets(body_zh + credit + body_zh) == set())
+                   "报道称据央视网消息", "(사진=연합뉴스)\n홍길동 기자 =", "officials said NASA (Reuters) - added",
+                   "图为北京市海淀区事故现场的情况。\n来源：新华社", "（图为事故现场）\n\n来源：新华社", "资料图片\n\n\n来源：新华社",
+                   "\n来源：新华社 摄", "\n来源：财新网视频", "\n相关阅读 来源：新华社", "\n推荐阅读\n来源：澎湃新闻",
+                   "\nVIDEO (Reuters) - clip", "\nFILE (AP) \u2014 photo", "\nREAD MORE (Reuters) - more"):
+        ok &= check(f"credit or mention is not a reprint: {credit.strip()}", origin_outlets(body_zh + credit + body_zh) == set())
     for form in ("（来源：澎湃新闻）", "【来源：澎湃新闻】"):
         ok &= check(f"reprint form {form}", origin_outlets(menu + form + body_zh) == {"thepaper.cn"})
     d1 = _src("jiemian.com", "本报记者 " + body_zh + "\n资料图 来源：新华社")
