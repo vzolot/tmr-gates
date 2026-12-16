@@ -20,7 +20,7 @@ from datetime import date, timedelta
 from difflib import SequenceMatcher
 
 from .config import Config
-from .tiers import outlet_of, same_outlet, tier_of
+from .tiers import outlet_of, tier_of
 
 
 @dataclass
@@ -38,51 +38,67 @@ class Decision:
 # Outlets a reprint names as its origin (added 2026-12-16). A portal that
 # reprints The Paper with "来源：澎湃新闻" and Sixth Tone, The Paper's English
 # edition, are one newsroom: the translation is not caught by text similarity
-# and the portal's domain is not The Paper's. Only explicit reprint and wire
-# markers count, not a passing mention: "来源/转载自/本文来自 X", "据 X 报道" at
-# the start, Yonhap's "(서울=연합뉴스)", Kyodo's "（共同）", and a wire dateline
-# "CITY (Reuters) -".
-ORIGIN_OUTLETS = {
-    "澎湃新闻": "thepaper.cn", "澎湃": "thepaper.cn", "财新网": "caixin.com", "财新": "caixin.com",
-    "環球時報": "huanqiu.com", "环球时报": "huanqiu.com", "环球网": "huanqiu.com",
+# and the portal's domain is not The Paper's.
+#
+# Only reprint and wire bylines count, never a passing mention or a credit:
+#   - "来源：X", "来源 | X", "稿件来源：《X》", "转载自 X", "本文来自 X", but not
+#     "图片来源", "视频来源", "数据来源", "消息来源" (photo, video, data credits);
+#   - Chinese wire datelines "新华社北京12月16日电", "中新网…电", "央视网消息";
+#   - "据 X 报道" only at the start of a line;
+#   - Yonhap's "(서울=연합뉴스) 홍길동 기자 =", not a photo credit "(사진=연합뉴스)";
+#   - an English wire dateline with the city in capitals: "BEIJING (Reuters) -",
+#     "WASHINGTON, Nov 8 (Reuters) -", "SACRAMENTO, Calif. (AP) -".
+# Kyodo's "【ワシントン共同】" is not read: Japanese pages list other Kyodo
+# stories in a sidebar with the same bracket.
+# Read from the first ORIGIN_WINDOW characters, the same part of the text the
+# pipeline stores, so publishing and the recheck of a published case agree.
+# A page naming two different origins (a reprint plus a sidebar of another
+# story) names none: which one it reprints cannot be told.
+ORIGIN_WINDOW = 3000
+_CN_ORIGINS = {
+    "澎湃新闻": "thepaper.cn", "财新网": "caixin.com", "财新": "caixin.com",
+    "环球时报": "huanqiu.com", "環球時報": "huanqiu.com", "环球网": "huanqiu.com",
     "新华社": "xinhuanet.com", "新华网": "xinhuanet.com", "人民日报": "people.com.cn",
     "人民网": "people.com.cn", "中国新闻网": "chinanews.com.cn", "中新网": "chinanews.com.cn",
-    "中新社": "chinanews.com.cn", "央视新闻": "cctv.com", "央视网": "cctv.com", "央视": "cctv.com",
+    "中新社": "chinanews.com.cn", "央视新闻": "cctv.com", "央视网": "cctv.com",
     "中国日报": "chinadaily.com.cn", "第一财经": "yicai.com", "36氪": "36kr.com",
     "机器之心": "jiqizhixin.com", "联合早报": "zaobao.com.sg", "新京报": "bjnews.com.cn",
     "界面新闻": "jiemian.com", "每日经济新闻": "nbd.com.cn", "21世纪经济报道": "21jingji.com",
     "证券时报": "stcn.com", "北京日报": "bjd.com.cn", "解放日报": "jfdaily.com",
-    "中央社": "cna.com.tw", "自由時報": "ltn.com.tw",
-    "연합뉴스": "yna.co.kr", "중앙일보": "joongang.co.kr",
-    "共同通信": "kyodonews.jp", "共同": "kyodonews.jp", "時事通信": "jiji.com", "時事": "jiji.com",
-    "Reuters": "reuters.com", "AP": "apnews.com", "AFP": "afp.com", "Xinhua": "xinhuanet.com",
-    "Yonhap": "yna.co.kr", "Kyodo": "kyodonews.jp",
+    "中央社": "cna.com.tw", "自由時報": "ltn.com.tw", "中国时报": "chinatimes.com",
+    "中國時報": "chinatimes.com", "中时": "chinatimes.com", "中時": "chinatimes.com",
 }
-_NAMES = "|".join(sorted((re.escape(n) for n in ORIGIN_OUTLETS), key=len, reverse=True))
-_ORIGIN_ANYWHERE = re.compile(
-    rf"(?:来源|來源|稿件来源|文章来源|转载自|轉載自|转自|本文来自|本文來自)\s*[:：]?\s*({_NAMES})"
-    rf"|[（(]\s*[^()（）\n]{{0,8}}=\s*({_NAMES})\s*[)）]"
-    rf"|[（(]({_NAMES})[)）]\s*$"
-    rf"|\b[A-Z][A-Za-z .'-]{{1,30}}\(({_NAMES})\)\s*[-\u2013\u2014]")
-_ORIGIN_AT_START = re.compile(rf"^.{{0,40}}?据\s*({_NAMES})(?:记者)?\s*(?:报道|消息|讯)", re.S)
+_WIRE_EN = {"Reuters": "reuters.com", "AP": "apnews.com", "AFP": "afp.com",
+            "Xinhua": "xinhuanet.com", "Yonhap": "yna.co.kr", "Kyodo": "kyodonews.jp"}
+ORIGIN_OUTLETS = {**_CN_ORIGINS, **_WIRE_EN, "연합뉴스": "yna.co.kr"}
+
+
+def _alt(names) -> str:
+    return "|".join(sorted((re.escape(n) for n in names), key=len, reverse=True))
+
+
+_CN = _alt(_CN_ORIGINS)
+# Left edge: start, whitespace or punctuation, so 图片来源 / 数据来源 do not match.
+_EDGE = r"(?:^|(?<=[\s　|｜。，,：:；;】\]）)>]))"
+_ORIGIN_PATTERNS = [
+    re.compile(_EDGE + r"(?:(?:稿件|文章|本文|新闻)?(?:来源|來源)|(?:本文)?(?:转载自|轉載自|转自)|本文来自|本文來自)"
+               r"\s*[:：|丨｜/]?\s*[《「]?(" + _CN + r")(?![号號A-Za-z0-9])"),
+    re.compile(r"(新华社|中新网|中新社)[^\s，。,]{0,12}?\d{1,2}月\d{1,2}日电"),
+    re.compile(r"(央视网)消息"),
+    re.compile(r"(?:^|\n)\s*据\s*(" + _CN + r")(?:记者)?\s*(?:报道|消息|讯)", re.M),
+    re.compile(r"\([^()=\n]{1,8}=(연합뉴스)\)\s*[가-힣\s]{2,24}?(?:기자|특파원)\s*="),
+    re.compile(r"(?<![A-Za-z])[A-Z][A-Z.'-]+(?: [A-Z][A-Z.'-]+){0,3}"
+               r"(?:,\s*[A-Z][a-z]{1,8}\.?(?:\s*\d{1,2})?){0,2}\s*\((" + _alt(_WIRE_EN) + r")\)\s*(?:-{1,2}|–|—)"),
+]
 
 
 def origin_outlets(text: str | None) -> set[str]:
-    """Outlets (`tiers.outlet_of`) that a reprint names as its origin, from the
-    first and last 400 characters of its text."""
-    t = (text or "").strip()
-    if not t:
-        return set()
-    head, tail = t[:400], t[-400:]
-    found: set[str] = set()
-    for part in (head, tail):
-        for m in _ORIGIN_ANYWHERE.finditer(part):
-            name = next(g for g in m.groups() if g)
-            found.add(outlet_of(ORIGIN_OUTLETS[name]))
-    m = _ORIGIN_AT_START.match(head)
-    if m:
-        found.add(outlet_of(ORIGIN_OUTLETS[m.group(1)]))
-    return found
+    """Outlets (`tiers.outlet_of`) a reprint names as its origin, read from the
+    first ORIGIN_WINDOW characters. Empty when none, or more than one, is named."""
+    window = (text or "")[:ORIGIN_WINDOW]
+    found = {outlet_of(ORIGIN_OUTLETS[m.group(1)])
+             for pattern in _ORIGIN_PATTERNS for m in pattern.finditer(window)}
+    return found if len(found) == 1 else set()
 
 
 def _similar(a: str, b: str) -> bool:
@@ -122,26 +138,30 @@ def independent_domains(sources: list[dict]) -> list[str]:
         if tier_of(domain) > 2:
             continue
         body = re.sub(r"\W+", " ", (s.get("article_text") or "")[:2500]).strip().lower()
-        # A reprint stands for the outlet it names (origin_outlets): it joins
-        # that outlet's group and any other reprint of it.
-        outlets = {outlet_of(domain)} | origin_outlets(s.get("article_text"))
+        # A reprint stands for the outlet it names (origin_outlets), not for the
+        # portal it sits on: it joins that outlet and any other reprint of it,
+        # and two reprints of different outlets on one portal stay apart.
+        origin = origin_outlets(s.get("article_text"))
+        key = next(iter(origin)) if origin else outlet_of(domain)
+        reprint = bool(origin) and key != outlet_of(domain)
         linked = [g for g in groups
-                  if outlets & g["outlets"]
-                  or any(same_outlet(d, domain) for d in g["domains"])
+                  if key in g["keys"]
                   or (body and any(b and _similar(body, b) for b in g["bodies"]))]
         merged = {"domains": [domain], "bodies": [body] if body else [], "first": index,
-                  "outlets": set(outlets)}
+                  "keys": {key}, "own": set() if reprint else {domain}}
         for g in linked:
             merged["domains"] += g["domains"]
             merged["bodies"] += g["bodies"]
-            merged["outlets"] |= g["outlets"]
+            merged["keys"] |= g["keys"]
+            merged["own"] |= g["own"]
             merged["first"] = min(merged["first"], g["first"])
         groups = [g for g in groups if not any(g is x for x in linked)] + [merged]
     # One source per group, the best tier of its members (en.yna.co.kr is tier 2,
     # yna.co.kr tier 1: which came first must not decide whether a grave case
-    # has its tier 1 source); ties go to the alphabetically first domain.
+    # has its tier 1 source); then the outlet itself over a portal reprinting
+    # it; then the alphabetically first domain.
     groups.sort(key=lambda g: g["first"])
-    return [min(g["domains"], key=lambda d: (tier_of(d), d)) for g in groups]
+    return [min(g["domains"], key=lambda d: (tier_of(d), d not in g["own"], d)) for g in groups]
 
 
 # Disagreements that are not really disagreements.
