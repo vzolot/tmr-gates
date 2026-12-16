@@ -40,7 +40,8 @@ class Decision:
 # edition, are one newsroom: the translation is not caught by text similarity
 # and the portal's domain is not The Paper's.
 #
-# Only reprint and wire bylines count, never a passing mention or a credit:
+# Reprint and wire bylines are read; the filters below keep out most credits
+# and mentions, and whatever slips through only ever joins sources:
 #   - "来源：X", "来源 | X", "稿件来源：《X》", "转载自 X", "本文来自 X", but not
 #     "图片来源", "视频来源", "数据来源", "消息来源" (photo, video, data credits);
 #   - Chinese wire datelines "新华社北京12月16日电", "中新网…电", "央视网消息";
@@ -93,7 +94,7 @@ _ORIGIN_PATTERNS = [
     # The place before "=" is a city, not 사진 / 그래픽 / 자료 (photo, graphic, file credits).
     re.compile(r"\((?!사진|자료|그래픽|영상|캡처)[^()=\n]{1,8}=(연합뉴스)\)[ \t]*[가-힣 ]{2,24}?(?:기자|특파원)[ \t]*="),
     # English wire dateline at the start of a line, city in capitals.
-    re.compile(r"^[ \t]*(?!(?:VIDEO|FILE|PHOTO|WATCH|READ MORE|EXCLUSIVE|UPDATE|LIVE|BREAKING)\b)"
+    re.compile(r"^[ \t]*(?!(?:VIDEOS?|FILES?|PHOTOS?|WATCH|READ MORE|EXCLUSIVE|UPDATED?|LIVE|BREAKING|OPINION|ANALYSIS|RELATED|EDITORIAL|COMMENTARY)\b)"
                r"[A-Z][A-Z.'-]+(?: [A-Z][A-Z.'-]+){0,3}"
                r"(?:,\s*[A-Z][a-z]{1,8}\.?(?:\s*\d{1,2})?){0,2}\s*\((" + _alt(_WIRE_EN) + r")\)\s*(?:-{1,2}|\u2013|\u2014)",
                re.M),

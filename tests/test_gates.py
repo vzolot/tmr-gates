@@ -266,7 +266,7 @@ def main() -> int:
                    "报道称据央视网消息", "(사진=연합뉴스)\n홍길동 기자 =", "officials said NASA (Reuters) - added",
                    "图为北京市海淀区事故现场的情况。\n来源：新华社", "（图为事故现场）\n\n来源：新华社", "资料图片\n\n\n来源：新华社",
                    "\n来源：新华社 摄", "\n来源：财新网视频", "\n相关阅读 来源：新华社", "\n推荐阅读\n来源：澎湃新闻",
-                   "\nVIDEO (Reuters) - clip", "\nFILE (AP) \u2014 photo", "\nREAD MORE (Reuters) - more"):
+                   "\nVIDEO (Reuters) - clip", "\nFILE (AP) \u2014 photo", "\nREAD MORE (Reuters) - more", "\nPHOTOS (AP) - more", "\nUPDATED (Reuters) - more"):
         ok &= check(f"credit or mention is not a reprint: {credit.strip()}", origin_outlets(body_zh + credit + body_zh) == set())
     for form in ("（来源：澎湃新闻）", "【来源：澎湃新闻】"):
         ok &= check(f"reprint form {form}", origin_outlets(menu + form + body_zh) == {"thepaper.cn"})
