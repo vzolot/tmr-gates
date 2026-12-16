@@ -236,6 +236,22 @@ def main() -> int:
                 and len(independent_domains([reprint, original])) == 1)
     ok &= check("reprint plus both Caixin editions is two sources, not three",
                 sorted(independent_domains(sets[0])) == ["caixin.com", "qq.com"])
+    from tmr_gates.gates import origin_outlets
+    portal = _src("163.com", "某地一台配送机器人撞倒行人，当地警方已介入调查。来源：澎湃新闻 ")
+    sixth = _src("sixthtone.com", "A delivery robot knocked down a pedestrian, police are investigating. ")
+    ok &= check("a portal reprint naming The Paper plus Sixth Tone is one source",
+                len(independent_domains([portal, sixth])) == 1
+                and len(independent_domains([sixth, portal])) == 1)
+    ok &= check("two portals reprinting The Paper are one source",
+                len(independent_domains([portal, _src("sina.com.cn", "转载自澎湃新闻 机器人撞人事件后续，公司回应。 ")])) == 1)
+    ok &= check("a passing mention is not a reprint",
+                origin_outlets("记者走访发现，多家媒体包括澎湃新闻也关注了此事。" * 5) == set())
+    ok &= check("据 X 报道 at the start is a reprint", origin_outlets("据财新报道，一台机器人在工厂伤人。") == {"caixin.com"})
+    ok &= check("Yonhap byline and a Reuters dateline are reprints",
+                origin_outlets("(서울=연합뉴스) 김기자 = 로봇이 사람을 다치게 했다.") == {"yna.co.kr"}
+                and origin_outlets("BEIJING (Reuters) - A robotaxi hit a pedestrian.") == {"reuters.com"})
+    ok &= check("own reporting naming no origin keeps its own outlet",
+                origin_outlets("A delivery robot struck a cyclist, the city said on Monday.") == set())
     ok &= check("different newsrooms still count separately (Caixin, SCMP)",
                 len(independent_domains([cn, _src("scmp.com", "SCMP's own reporting on it. ")])) == 2)
     ok &= check("sibling subdomains of a portal host stay separate (abcnews.go.com, espn.go.com)",

@@ -20,7 +20,7 @@ from datetime import date, timedelta
 from difflib import SequenceMatcher
 
 from .config import Config
-from .tiers import same_outlet, tier_of
+from .tiers import outlet_of, same_outlet, tier_of
 
 
 @dataclass
@@ -33,6 +33,56 @@ class Decision:
         self.publish = False
         self.reasons.append(reason)
         return self
+
+
+# Outlets a reprint names as its origin (added 2026-12-16). A portal that
+# reprints The Paper with "来源：澎湃新闻" and Sixth Tone, The Paper's English
+# edition, are one newsroom: the translation is not caught by text similarity
+# and the portal's domain is not The Paper's. Only explicit reprint and wire
+# markers count, not a passing mention: "来源/转载自/本文来自 X", "据 X 报道" at
+# the start, Yonhap's "(서울=연합뉴스)", Kyodo's "（共同）", and a wire dateline
+# "CITY (Reuters) -".
+ORIGIN_OUTLETS = {
+    "澎湃新闻": "thepaper.cn", "澎湃": "thepaper.cn", "财新网": "caixin.com", "财新": "caixin.com",
+    "環球時報": "huanqiu.com", "环球时报": "huanqiu.com", "环球网": "huanqiu.com",
+    "新华社": "xinhuanet.com", "新华网": "xinhuanet.com", "人民日报": "people.com.cn",
+    "人民网": "people.com.cn", "中国新闻网": "chinanews.com.cn", "中新网": "chinanews.com.cn",
+    "中新社": "chinanews.com.cn", "央视新闻": "cctv.com", "央视网": "cctv.com", "央视": "cctv.com",
+    "中国日报": "chinadaily.com.cn", "第一财经": "yicai.com", "36氪": "36kr.com",
+    "机器之心": "jiqizhixin.com", "联合早报": "zaobao.com.sg", "新京报": "bjnews.com.cn",
+    "界面新闻": "jiemian.com", "每日经济新闻": "nbd.com.cn", "21世纪经济报道": "21jingji.com",
+    "证券时报": "stcn.com", "北京日报": "bjd.com.cn", "解放日报": "jfdaily.com",
+    "中央社": "cna.com.tw", "自由時報": "ltn.com.tw",
+    "연합뉴스": "yna.co.kr", "중앙일보": "joongang.co.kr",
+    "共同通信": "kyodonews.jp", "共同": "kyodonews.jp", "時事通信": "jiji.com", "時事": "jiji.com",
+    "Reuters": "reuters.com", "AP": "apnews.com", "AFP": "afp.com", "Xinhua": "xinhuanet.com",
+    "Yonhap": "yna.co.kr", "Kyodo": "kyodonews.jp",
+}
+_NAMES = "|".join(sorted((re.escape(n) for n in ORIGIN_OUTLETS), key=len, reverse=True))
+_ORIGIN_ANYWHERE = re.compile(
+    rf"(?:来源|來源|稿件来源|文章来源|转载自|轉載自|转自|本文来自|本文來自)\s*[:：]?\s*({_NAMES})"
+    rf"|[（(]\s*[^()（）\n]{{0,8}}=\s*({_NAMES})\s*[)）]"
+    rf"|[（(]({_NAMES})[)）]\s*$"
+    rf"|\b[A-Z][A-Za-z .'-]{{1,30}}\(({_NAMES})\)\s*[-\u2013\u2014]")
+_ORIGIN_AT_START = re.compile(rf"^.{{0,40}}?据\s*({_NAMES})(?:记者)?\s*(?:报道|消息|讯)", re.S)
+
+
+def origin_outlets(text: str | None) -> set[str]:
+    """Outlets (`tiers.outlet_of`) that a reprint names as its origin, from the
+    first and last 400 characters of its text."""
+    t = (text or "").strip()
+    if not t:
+        return set()
+    head, tail = t[:400], t[-400:]
+    found: set[str] = set()
+    for part in (head, tail):
+        for m in _ORIGIN_ANYWHERE.finditer(part):
+            name = next(g for g in m.groups() if g)
+            found.add(outlet_of(ORIGIN_OUTLETS[name]))
+    m = _ORIGIN_AT_START.match(head)
+    if m:
+        found.add(outlet_of(ORIGIN_OUTLETS[m.group(1)]))
+    return found
 
 
 def _similar(a: str, b: str) -> bool:
@@ -72,13 +122,19 @@ def independent_domains(sources: list[dict]) -> list[str]:
         if tier_of(domain) > 2:
             continue
         body = re.sub(r"\W+", " ", (s.get("article_text") or "")[:2500]).strip().lower()
+        # A reprint stands for the outlet it names (origin_outlets): it joins
+        # that outlet's group and any other reprint of it.
+        outlets = {outlet_of(domain)} | origin_outlets(s.get("article_text"))
         linked = [g for g in groups
-                  if any(same_outlet(d, domain) for d in g["domains"])
+                  if outlets & g["outlets"]
+                  or any(same_outlet(d, domain) for d in g["domains"])
                   or (body and any(b and _similar(body, b) for b in g["bodies"]))]
-        merged = {"domains": [domain], "bodies": [body] if body else [], "first": index}
+        merged = {"domains": [domain], "bodies": [body] if body else [], "first": index,
+                  "outlets": set(outlets)}
         for g in linked:
             merged["domains"] += g["domains"]
             merged["bodies"] += g["bodies"]
+            merged["outlets"] |= g["outlets"]
             merged["first"] = min(merged["first"], g["first"])
         groups = [g for g in groups if not any(g is x for x in linked)] + [merged]
     # One source per group, the best tier of its members (en.yna.co.kr is tier 2,
