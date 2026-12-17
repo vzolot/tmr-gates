@@ -345,24 +345,45 @@ def court_document(sources: list[dict]) -> bool:
 # at the time it happens is rare; the report of the investigation commission
 # names the company, the date, the sequence of events, the cause and who was
 # punished. It is the record itself, like a court document, so it carries a
-# case alone under the same document policy. Recognised by the government
-# domain, the title of the report and the length of its text; an approval of a
-# report (批复) is a cover letter, not the report.
-OFFICIAL_REPORT_TITLE = re.compile(r"事故调查报告|事故調查報告")
-OFFICIAL_REPORT_NOT = re.compile(r"批复|批覆")
+# case alone under the same document policy.
+#
+# Recognised by three things together, so that a section index, a news item
+# about a report or an approval of one does not pass:
+# - a government domain (gov.cn or a subdomain of it);
+# - a title that is the report itself: after the site name (" - 广州市白云区人民政府")
+#   and quotation marks are removed it ends with 调查报告, contains 事故 with
+#   at least four characters before it (the event: place, code, kind), and
+#   contains none of the words of a cover letter, an explainer or an audit of
+#   the follow-up (批复, 解读, 评估, 整改, 落实, 通报, 公布);
+# - the text names the investigation commission (调查组) in its first 3,000
+#   characters, the part the register stores, so publishing and the recheck of
+#   a published case read the same thing.
+OFFICIAL_REPORT_NOT = re.compile(r"批复|批覆|解读|解讀|评估|評估|整改|落实|落實|通报|通報|公布")
+_REPORT_QUOTES = re.compile(r"[《》「」『』“”\"'\s]")
+OFFICIAL_REPORT_TEXT_CHARS = 3000
+
+
+def _report_title_stem(title: str) -> str:
+    stem = title.rsplit(" - ", 1)[0] if " - " in title else title
+    return _REPORT_QUOTES.sub("", stem)
 
 
 def official_report(sources: list[dict]) -> bool:
     """Whether the sources include a Chinese government accident investigation
-    report with its text: a gov.cn page titled 事故调查报告 with at least 1,500
-    characters of text."""
+    report with its text: a gov.cn page whose title is the report itself and
+    whose first 3,000 characters name the investigation commission, with at
+    least 1,500 characters of text."""
     for s in sources:
         domain = (s.get("domain") or "").lower().removeprefix("www.")
         if not (domain == "gov.cn" or domain.endswith(".gov.cn")):
             continue
-        title = s.get("title") or ""
-        if (OFFICIAL_REPORT_TITLE.search(title) and not OFFICIAL_REPORT_NOT.search(title)
-                and len(s.get("article_text") or "") >= 1500):
+        stem = _report_title_stem(s.get("title") or "")
+        if not (stem.endswith("调查报告") or stem.endswith("調查報告")) or OFFICIAL_REPORT_NOT.search(stem):
+            continue
+        if stem.rfind("事故") < 4:
+            continue
+        text = s.get("article_text") or ""
+        if len(text) >= 1500 and re.search(r"调查组|調查組", text[:OFFICIAL_REPORT_TEXT_CHARS]):
             return True
     return False
 
@@ -561,7 +582,8 @@ def evaluate(
     """Every publication rule at once. None outweighs another: a failure of
     any single rule means the case waits, there is no weighted sum.
 
-    `sources` are dicts with url, domain, tier, published_at and article_text;
+    `sources` are dicts with url, domain, tier, published_at, article_text and,
+    for an official accident investigation report, title;
     `verification` is the model's cross-verification; `adversarial` is the
     adversarial pass with risk_score and blocking flags; `lang` is the
     language code of the lead source as the collector knew it (None or "en"
@@ -587,7 +609,7 @@ def evaluate(
     domains = independent_domains(sources)
     decision.checks["independent_domains"] = domains
     need = required_domains(cfg, sources)
-    decision.checks["court_document"] = need == 1
+    decision.checks["court_document"] = court_document(sources)
     if len(domains) < need:
         decision.fail(f"only {len(domains)} independent domain(s), need {need}")
 

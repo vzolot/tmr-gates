@@ -565,7 +565,7 @@ def main() -> int:
     # A Chinese local government's 事故调查报告 is the record itself (2026-12-17).
     REPORT = {"url": "https://www.by.gov.cn/attachment/8/8109/8109624/11070610.pdf", "domain": "by.gov.cn",
               "title": "白云人和“6·14”一般机械伤害事故调查报告 - 广州市白云区人民政府", "published_at": "2026-10-26",
-              "tier": 1, "article_text": "2026年6月14日，坯片叠料机器人机械臂将作业人员压住，经抢救无效死亡。" * 60}
+              "tier": 1, "article_text": "区政府成立了事故调查组。2026年6月14日，坯片叠料机器人机械臂将作业人员压住，经抢救无效死亡。" * 60}
     ok &= check("report with text is a document", official_report([REPORT]) and primary_document([REPORT]))
     ok &= check("report without text is not", not official_report([{**REPORT, "article_text": "短"}]))
     ok &= check("approval of a report is not the report",
@@ -574,6 +574,20 @@ def main() -> int:
                 not official_report([{**REPORT, "title": "机器人产业发展情况通报"}]))
     ok &= check("report title on a non-government domain is not a document",
                 not official_report([{**REPORT, "domain": "thepaper.cn"}]))
+    ok &= check("a report titled 关于...事故的调查报告 is a document",
+                official_report([{**REPORT, "title": "关于观澜街道“8·25”触电死亡事故的调查报告 - 深圳市龙华区人民政府"}]))
+    MENU = {**REPORT, "url": "https://www.lg.gov.cn/xxgk/zwgk/zdlyxxgk/scaq/sgdcbg/index.html", "domain": "lg.gov.cn",
+            "title": "事故调查报告 - 龙岗政府在线", "article_text": "网站首页 信息公开 政务服务 互动交流 " * 120}
+    ok &= check("a section index titled 事故调查报告 is not a document", not official_report([MENU]))
+    ok &= check("a section index with a report-like body but no event in the title is not a document",
+                not official_report([{**MENU, "article_text": REPORT["article_text"] + "事故调查组"}]))
+    for t in ("《白云人和“6·14”一般机械伤害事故调查报告》解读",
+              "白云人和“6·14”一般机械伤害事故调查报告公布",
+              "白云人和“6·14”一般机械伤害事故调查报告整改措施落实情况评估报告"):
+        ok &= check(f"not the report itself: {t[-6:]}", not official_report([{**REPORT, "title": t}]))
+    ok &= check("text without the investigation commission in its first 3,000 characters is not a document",
+                not official_report([{**REPORT, "article_text": "安全生产工作情况。" * 400 + "事故调查组"}]))
+    ok &= check("press plus a section index is not a primary document", not primary_document([MENU, TIER1]))
     ok &= check("court_document stays CourtListener only", not court_document([REPORT]))
     ok &= check("report alone passes the source precheck", precheck_sources(cfg=CFG, sources=[REPORT]).publish)
     rep = evaluate(cfg=CFG, sources=[REPORT], verification=OK_VERIFICATION, adversarial=flagged,
