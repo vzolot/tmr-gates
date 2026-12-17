@@ -15,6 +15,8 @@ from tmr_gates.tiers import same_outlet, tier_of
 from tmr_gates.gates import (
     check_is_incident,
     court_document,
+    official_report,
+    primary_document,
     evaluate,
     material_disagreements,
     independent_domains,
@@ -558,6 +560,33 @@ def main() -> int:
                     company="Robot Co.", severity="minor_injury", date_of_incident="2023-10-31",
                     date_precision="day", today=date(2026, 7, 21))
     ok &= check("court document: other adversarial flags still block", not fake.publish)
+
+    print("\nOfficial accident investigation reports\n")
+    # A Chinese local government's 事故调查报告 is the record itself (2026-12-17).
+    REPORT = {"url": "https://www.by.gov.cn/attachment/8/8109/8109624/11070610.pdf", "domain": "by.gov.cn",
+              "title": "白云人和“6·14”一般机械伤害事故调查报告 - 广州市白云区人民政府", "published_at": "2026-10-26",
+              "tier": 1, "article_text": "2026年6月14日，坯片叠料机器人机械臂将作业人员压住，经抢救无效死亡。" * 60}
+    ok &= check("report with text is a document", official_report([REPORT]) and primary_document([REPORT]))
+    ok &= check("report without text is not", not official_report([{**REPORT, "article_text": "短"}]))
+    ok &= check("approval of a report is not the report",
+                not official_report([{**REPORT, "title": "关于“6·14”一般机械伤害事故调查报告的批复"}]))
+    ok &= check("other gov.cn page is not a report",
+                not official_report([{**REPORT, "title": "机器人产业发展情况通报"}]))
+    ok &= check("report title on a non-government domain is not a document",
+                not official_report([{**REPORT, "domain": "thepaper.cn"}]))
+    ok &= check("court_document stays CourtListener only", not court_document([REPORT]))
+    ok &= check("report alone passes the source precheck", precheck_sources(cfg=CFG, sources=[REPORT]).publish)
+    rep = evaluate(cfg=CFG, sources=[REPORT], verification=OK_VERIFICATION, adversarial=flagged,
+                   company="Wanbao", severity="fatality", date_of_incident="2026-06-14",
+                   date_precision="day", today=date(2026, 12, 17), lang="zh")
+    ok &= check("report alone publishes a named-company fatality under the document policy", rep.publish)
+    ok &= check("report: grave rule recorded as waived by the report",
+                rep.checks.get("grave_waived") == "official_report" and rep.checks.get("official_report"))
+    rep_fake = evaluate(cfg=CFG, sources=[REPORT], verification=OK_VERIFICATION,
+                        adversarial={**flagged, "blocking": [{"flag": "satire_or_fake", "evidence": "x"}]},
+                        company="Wanbao", severity="fatality", date_of_incident="2026-06-14",
+                        date_precision="day", today=date(2026, 12, 17), lang="zh")
+    ok &= check("report: other adversarial flags still block", not rep_fake.publish)
     press_flagged = evaluate(cfg=CFG, sources=[TIER1, TIER1B], verification=OK_VERIFICATION, adversarial=flagged,
                              company="Robot Co.", severity="minor_injury", date_of_incident="2023-10-31",
                              date_precision="day", today=date(2026, 7, 21))

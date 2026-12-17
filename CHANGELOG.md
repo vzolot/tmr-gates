@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.9 (2026-12-17)
+
+- `official_report(sources)`: an accident investigation report of a Chinese local government (事故调查报告 on a gov.cn domain, at least 1,500 characters of text, not an approval 批复) is a primary document under the policy of court records (editorial decision of 2026-12-17). `primary_document(sources)` is `court_document` or `official_report` and replaces `court_document` in `required_domains`, `min_score` and `evaluate`: such a report carries a case alone, waives the three-source rule for grave allegations, gets the court thresholds and the three court flags waived. `court_document` itself still recognises only CourtListener dockets. `evaluate` records `checks["official_report"]`. Chinese press mostly reprints one account and seldom covers a workplace death when it happens, while the report names the company, the date, the cause and who was punished.
+- The fallback `__version__` for a checkout without installed metadata is now the package version.
+
 ## 0.2.8 (2026-12-16)
 
 - `independent_domains`: a reprint that names its origin in a byline also counts as that outlet (`tmr_gates.gates.origin_outlets`, `tmr_gates.gates.ORIGIN_OUTLETS`), so a portal reprint of The Paper and Sixth Tone, The Paper's English edition, are one source. A byline only ever joins: the page still belongs to its own domain, no set counts more sources than in 0.2.7, and the counted domain of each group is one that 0.2.7 counted too, so the language policy that reads counted domains cannot become softer. Read from the first 3,000 characters of the text, the part the pipeline stores, so publishing and the recheck of a published case agree.

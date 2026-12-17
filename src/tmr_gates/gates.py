@@ -339,6 +339,40 @@ def court_document(sources: list[dict]) -> bool:
     return False
 
 
+# Accident investigation reports of Chinese local governments (事故调查报告),
+# the counterpart of an OSHA investigation (editorial decision of 2026-12-17).
+# Chinese press mostly reprints one account, and coverage of a workplace death
+# at the time it happens is rare; the report of the investigation commission
+# names the company, the date, the sequence of events, the cause and who was
+# punished. It is the record itself, like a court document, so it carries a
+# case alone under the same document policy. Recognised by the government
+# domain, the title of the report and the length of its text; an approval of a
+# report (批复) is a cover letter, not the report.
+OFFICIAL_REPORT_TITLE = re.compile(r"事故调查报告|事故調查報告")
+OFFICIAL_REPORT_NOT = re.compile(r"批复|批覆")
+
+
+def official_report(sources: list[dict]) -> bool:
+    """Whether the sources include a Chinese government accident investigation
+    report with its text: a gov.cn page titled 事故调查报告 with at least 1,500
+    characters of text."""
+    for s in sources:
+        domain = (s.get("domain") or "").lower().removeprefix("www.")
+        if not (domain == "gov.cn" or domain.endswith(".gov.cn")):
+            continue
+        title = s.get("title") or ""
+        if (OFFICIAL_REPORT_TITLE.search(title) and not OFFICIAL_REPORT_NOT.search(title)
+                and len(s.get("article_text") or "") >= 1500):
+            return True
+    return False
+
+
+def primary_document(sources: list[dict]) -> bool:
+    """A court document or an official accident investigation report: the
+    record itself rather than an account of it."""
+    return court_document(sources) or official_report(sources)
+
+
 # Adversarial flags that do not block a case built on a court document.
 COURT_NON_BLOCKING = {"named_private_individual", "unattributed_accusation", "stale_as_new"}
 
@@ -368,13 +402,13 @@ def min_score(cfg: Config, sources: list[dict]) -> float:
     primary record in itself, so court_min_verification_score applies to it.
     """
     base = float(cfg["min_verification_score"])
-    if court_document(sources):
+    if primary_document(sources):
         return min(base, float(cfg.get("court_min_verification_score") or 0.75))
     return base
 
 
 def required_domains(cfg: Config, sources: list[dict]) -> int:
-    return 1 if court_document(sources) else int(cfg["min_independent_domains"])
+    return 1 if primary_document(sources) else int(cfg["min_independent_domains"])
 
 
 def precheck_sources(*, cfg: Config, sources: list[dict]) -> Decision:
@@ -570,7 +604,10 @@ def evaluate(
     # unattributed accusation and "old as new" (a 2026 lawsuit about a 2023
     # event, with the event date on the card) do not block, and risk is allowed
     # up to court_max_risk_score.
-    court = court_document(sources)
+    # An official accident investigation report (2026-12-17) takes the same
+    # document policy as a court record.
+    court = primary_document(sources)
+    decision.checks["official_report"] = official_report(sources)
     # Policy for press in other languages (editorial decision of 2026-10-25):
     # rules 2, 3 and 4 are unchanged, the risk ceiling is foreign_max_risk_score
     # and the two flags in FOREIGN_NON_BLOCKING are waived and recorded. A court
@@ -582,7 +619,7 @@ def evaluate(
     grave = severity in set(cfg["grave_severities"])
     decision.checks["grave"] = grave
     if grave and company and court:
-        decision.checks["grave_waived"] = "court_document"
+        decision.checks["grave_waived"] = "court_document" if court_document(sources) else "official_report"
     elif grave and company:
         if len(domains) < int(cfg["grave_min_sources"]):
             decision.fail(
