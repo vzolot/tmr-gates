@@ -25,6 +25,7 @@ dependencies = []
 Homepage = "https://themachinerecord.com/methodology"
 Repository = "https://github.com/vzolot/tmr-gates"
 Registry = "https://themachinerecord.com"
+Funding = "https://opencollective.com/themachinerecord"
 
 [project.optional-dependencies]
 test = ["pytest>=7"]
